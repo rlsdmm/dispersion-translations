@@ -282,13 +282,14 @@
   };
 
   $("baixarDados").onclick = async () => {
-    const [f, h, c, p] = await Promise.all([
+    const [f, h, c, p, l] = await Promise.all([
       sb.from("favoritos").select("*"),
       sb.from("historico").select("*"),
       sb.from("comentarios").select("*").eq("user_id", conta.user.id),
       sb.from("perfis").select("*").eq("user_id", conta.user.id),
+      sb.from("listas").select("*"),
     ]);
-    const dados = { email: conta.user.email, criado_em: conta.user.created_at, perfil: p.data, favoritos: f.data, historico: h.data, comentarios: c.data };
+    const dados = { email: conta.user.email, criado_em: conta.user.created_at, perfil: p.data, favoritos: f.data, listas: l.data, historico: h.data, comentarios: c.data };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" }));
     a.download = "meus-dados-dispersion.json";

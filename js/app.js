@@ -213,9 +213,18 @@
     return s.capitulos.filter((c) => c.numero > ult && (c.data || "") > quando && !lidos.foiLido(s.id, c.numero));
   }
 
+  /* ---------- Listas de leitura ---------- */
+  const LISTAS = [
+    ["lendo", "📖", "Lendo"],
+    ["quero", "🔖", "Quero ler"],
+    ["completo", "✅", "Completo"],
+    ["pausado", "⏸️", "Pausado"],
+    ["abandonei", "💤", "Abandonei"],
+  ];
+
   /* ---------- Conta do leitor ---------- */
   const conta = {
-    user: null, perfil: null, membro: false, favoritos: new Set(), historico: [], pronto: null,
+    user: null, perfil: null, membro: false, favoritos: new Set(), listas: new Map(), historico: [], pronto: null,
     /* VIP: quem apoiou (vip_ate no futuro) ou é da equipe */
     get vip() { return !!this.user && (this.membro || (!!this.perfil?.vip_ate && new Date(this.perfil.vip_ate) > new Date())); },
 
@@ -225,16 +234,18 @@
       const user = data.session?.user || null;
       this.user = user;
       if (!user) return this;
-      const [p, f, h, m] = await Promise.all([
+      const [p, f, h, m, l] = await Promise.all([
         sb.from("perfis").select("apelido,prefs,banido,vip_ate,bio,redes,selos,aceita_mensagens,avatar_url").eq("user_id", user.id).maybeSingle(),
         sb.from("favoritos").select("serie_id,criado_em").order("criado_em", { ascending: false }),
         sb.from("historico").select("serie_id,numero,pagina,total,concluido,lido_em").order("lido_em", { ascending: false }).limit(3000),
         sb.rpc("is_membro"),
+        sb.from("listas").select("serie_id,status,atualizado_em").order("atualizado_em", { ascending: false }),
       ]);
       this.perfil = p.data || { apelido: (user.email || "leitor").split("@")[0], prefs: {} };
       fotos.set(user.id, this.perfil.avatar_url || null);
       this.membro = !!m.data;
       this.favoritos = new Set((f.data || []).map((x) => x.serie_id));
+      this.listas = new Map((l.data || []).map((x) => [x.serie_id, x.status]));
       this.historico = (h.data || []).map((x) => ({ ...x, numero: Number(x.numero) }));
       await this.mesclar();
       return this;
@@ -284,6 +295,8 @@
       else this.historico.unshift({ serie_id: sid, numero: num, pagina: 0, concluido: false, ...campos, lido_em: agora });
       clearTimeout(this._timer);
       this._timer = setTimeout(() => this.descarregar(), campos.concluido ? 0 : 3000);
+      // leu um capítulo de uma obra que não está em nenhuma lista: entra em "Lendo"
+      if (campos.concluido && !this.listas.has(sid)) this.marcarLista(sid, "lendo").catch((e) => console.warn(e));
     },
     descarregar() {
       const linhas = Object.values(this._fila); this._fila = {};
@@ -310,6 +323,16 @@
       const { error } = await q;
       if (error) throw error;
       sim ? this.favoritos.add(sid) : this.favoritos.delete(sid);
+    },
+
+    /* listas de leitura (lendo, quero ler, completo, pausado, abandonei); status null tira da lista */
+    async marcarLista(sid, status) {
+      const q = status
+        ? sb.from("listas").upsert({ user_id: this.user.id, serie_id: sid, status, atualizado_em: new Date().toISOString() }, { onConflict: "user_id,serie_id" })
+        : sb.from("listas").delete().eq("user_id", this.user.id).eq("serie_id", sid);
+      const { error } = await q;
+      if (error) throw error;
+      status ? this.listas.set(sid, status) : this.listas.delete(sid);
     },
 
     /* link pra tela de entrar que volta pra página atual depois */
@@ -667,7 +690,7 @@
   } catch {}
 
   window.DT = {
-    D, sb, avisoPet, carregar, iniciar, coresDe, esc, store, serie, capsOrdenados, ultimoCap, dataBR, tempoRelativo, capa, paginas,
+    D, sb, LISTAS, avisoPet, carregar, iniciar, coresDe, esc, store, serie, capsOrdenados, ultimoCap, dataBR, tempoRelativo, capa, paginas,
     lidos, continuar, novosDesde, conta, avatar, atualizarNav, header, footer, metaDoMes, nivel, seloNivel, NIVEIS, CONQUISTAS, TIPOS_NOVIDADE, textoNovidade, novidadeVista, marcarNovidadesVistas, avisoNovidade, SELOS, selosEspeciais, REDES, limparUsuario, usuarioValido, linkPerfil, trocarFoto,
   };
 })();

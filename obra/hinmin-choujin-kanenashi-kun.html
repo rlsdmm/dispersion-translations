@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&amp;display=swap" />
-  <link rel="stylesheet" href="css/style.css?v=42" />
+  <link rel="stylesheet" href="css/style.css?v=43" />
   <link rel="stylesheet" href="css/temas.css?v=10" />
   <script>try{var q=new URLSearchParams(location.search).get("tema");if(q!==null)localStorage.setItem("dt:tema",JSON.stringify(q));localStorage.removeItem("tema-previa");var t=JSON.parse(localStorage.getItem("dt:tema")||"null");if(t&&t!=="padrao"&&t!=="azul"){document.documentElement.dataset.tema=t;document.write('<link rel="stylesheet" id="fontesTemas" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&amp;family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;family=Space+Grotesk:wght@400;600;700&amp;family=Nunito:wght@400;600;800;900&amp;family=Oswald:wght@500;700&amp;family=Rubik:wght@400;500;700&amp;family=Fredoka:wght@400;500;600;700&amp;display=swap">')}}catch(e){}</script>
 </head>
@@ -34,7 +34,7 @@
   <div id="topo"></div>
   <div id="conteudo">
     <div class="serie-topo">
-      <div class="fundo" style="background-image:url('https://pub-bc9c4e78097e4918a8310d50836a68c8.r2.dev/capas/hinmin-choujin-kanenashi-kun-1794445041.webp')"></div>
+      <div class="fundo-box"><div class="fundo" style="background-image:url('https://pub-bc9c4e78097e4918a8310d50836a68c8.r2.dev/capas/hinmin-choujin-kanenashi-kun-1794445041.webp')"></div></div>
       <div class="wrap">
         <img class="capa-g" src="https://pub-bc9c4e78097e4918a8310d50836a68c8.r2.dev/capas/hinmin-choujin-kanenashi-kun-1794445041.webp" alt="Hinmin Choujin Kanenashi-kun" />
         <div>
@@ -60,7 +60,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="js/config.js"></script>
   <script src="js/data.js?v=5"></script>
-  <script src="js/app.js?v=18"></script>
+  <script src="js/app.js?v=19"></script>
   <script>window.OBRA_ID = "hinmin-choujin-kanenashi-kun";</script>
   <script>
     const { esc, serie, capa, capsOrdenados, dataBR, lidos, header, footer, store, conta, continuar } = DT;
@@ -104,7 +104,7 @@
 
       el.innerHTML = `
         <div class="serie-topo">
-          <div class="fundo" style="background-image:url('${capa(s)}')"></div>
+          <div class="fundo-box"><div class="fundo" style="background-image:url('${capa(s)}')"></div></div>
           <div class="wrap">
             <img class="capa-g" src="${capa(s)}" alt="${esc(s.titulo)}" />
             <div>
@@ -119,7 +119,14 @@
               <div class="botoes">
                 ${cont ? `<a class="btn pri" href="ler.html?s=${encodeURIComponent(s.id)}&c=${cont.cap.numero}">${esc(cont.rotulo)}</a>` : ""}
                 ${caps.length > 1 ? `<a class="btn" href="ler.html?s=${encodeURIComponent(s.id)}&c=${caps[caps.length - 1].numero}">Último capítulo</a>` : ""}
-                ${DT.sb ? `<button class="btn fav" id="fav"></button>` : ""}
+                ${DT.sb ? `<button class="btn fav" id="fav"></button>
+                <div class="lista-sel" id="listaSel">
+                  <button class="btn" id="listaBtn" aria-haspopup="true" aria-expanded="false"></button>
+                  <div class="lista-menu" id="listaMenu" role="menu" hidden>
+                    ${DT.LISTAS.map(([k, ic, nome]) => `<button type="button" role="menuitemradio" data-st="${k}"><span>${ic}</span> ${nome}</button>`).join("")}
+                    <button type="button" role="menuitem" data-st="" class="tirar" hidden>✕ Tirar da lista</button>
+                  </div>
+                </div>` : ""}
               </div>
               <p class="contagens" id="contagens"></p>
             </div>
@@ -303,6 +310,40 @@
           try { await conta.favoritar(s.id, !conta.favoritos.has(s.id)); } catch (e) { alert("Não deu pra salvar: " + e.message); }
           fav.disabled = false; renderFav(); contar();
         };
+      }
+      // listas de leitura (lendo, quero ler, completo...)
+      const listaBtn = document.getElementById("listaBtn"), listaMenu = document.getElementById("listaMenu");
+      function renderMinhaLista() {
+        const st = conta.listas.get(s.id), info = DT.LISTAS.find((x) => x[0] === st);
+        listaBtn.classList.toggle("on", !!info);
+        listaBtn.innerHTML = info ? `${info[1]} ${info[2]} <span class="seta">▾</span>` : `＋ Minha lista <span class="seta">▾</span>`;
+        listaBtn.title = info ? "Mudar de lista" : "Marcar como lendo, quero ler, completo...";
+        listaMenu.querySelectorAll("[data-st]").forEach((b) => {
+          b.classList.toggle("on", b.dataset.st === st);
+          b.setAttribute("aria-checked", b.dataset.st === st);
+          if (!b.dataset.st) b.hidden = !info;
+        });
+      }
+      const fecharMenu = () => { listaMenu.hidden = true; listaBtn.setAttribute("aria-expanded", "false"); };
+      if (listaBtn) {
+        renderMinhaLista();
+        listaBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (!conta.user) return (location.href = conta.linkEntrar());
+          listaMenu.hidden = !listaMenu.hidden;
+          listaBtn.setAttribute("aria-expanded", String(!listaMenu.hidden));
+        };
+        listaMenu.onclick = async (e) => {
+          const b = e.target.closest("[data-st]"); if (!b) return;
+          fecharMenu();
+          const novo = b.dataset.st || null;
+          if (novo === (conta.listas.get(s.id) || null)) return;
+          listaBtn.disabled = true;
+          try { await conta.marcarLista(s.id, novo); } catch (err) { alert("Não deu pra salvar: " + err.message); }
+          listaBtn.disabled = false; renderMinhaLista();
+        };
+        document.addEventListener("click", (e) => { if (!e.target.closest("#listaSel")) fecharMenu(); });
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") fecharMenu(); });
       }
       // quantos favoritaram / leram
       async function contar() {

@@ -123,7 +123,7 @@ def pagina(modelo, s, caps, rel=""):
         for c in sorted(caps, key=lambda c: float(c["numero"]), reverse=True))
     pronto = f'''<div id="conteudo">
     <div class="serie-topo">
-      <div class="fundo" style="background-image:url('{e(capa)}')"></div>
+      <div class="fundo-box"><div class="fundo" style="background-image:url('{e(capa)}')"></div></div>
       <div class="wrap">
         <img class="capa-g" src="{e(capa)}" alt="{e(titulo)}" />
         <div>

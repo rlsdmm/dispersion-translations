@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&amp;display=swap" />
-  <link rel="stylesheet" href="css/style.css?v=40" />
+  <link rel="stylesheet" href="css/style.css?v=43" />
   <link rel="stylesheet" href="css/temas.css?v=10" />
   <script>try{var q=new URLSearchParams(location.search).get("tema");if(q!==null)localStorage.setItem("dt:tema",JSON.stringify(q));localStorage.removeItem("tema-previa");var t=JSON.parse(localStorage.getItem("dt:tema")||"null");if(t&&t!=="padrao"&&t!=="azul"){document.documentElement.dataset.tema=t;document.write('<link rel="stylesheet" id="fontesTemas" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&amp;family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;family=Space+Grotesk:wght@400;600;700&amp;family=Nunito:wght@400;600;800;900&amp;family=Oswald:wght@500;700&amp;family=Rubik:wght@400;500;700&amp;family=Fredoka:wght@400;500;600;700&amp;display=swap">')}}catch(e){}</script>
 </head>
@@ -24,7 +24,7 @@
   <main class="wrap biblioteca">
     <div class="painel-card login" id="deslogado" hidden>
       <h1>Sua biblioteca</h1>
-      <p class="sub">Crie uma conta grátis pra favoritar obras, ser avisado de capítulos novos e continuar de onde parou no PC ou no celular.</p>
+      <p class="sub">Crie uma conta grátis pra favoritar obras, montar suas listas (lendo, quero ler, completo...), ser avisado de capítulos novos e continuar de onde parou no PC ou no celular.</p>
       <a class="btn pri" href="conta.html?volta=biblioteca.html">Entrar ou criar conta</a>
     </div>
 
@@ -32,10 +32,15 @@
       <div class="titulo-sec"><h2>Minha biblioteca</h2></div>
       <div class="abas">
         <button data-aba="favoritos" class="on">Favoritos</button>
+        <button data-aba="listas">Minhas listas <small id="nListas"></small></button>
         <button data-aba="continuar">Continuar lendo</button>
         <button data-aba="historico">Histórico</button>
       </div>
       <section class="aba" id="aba-favoritos"></section>
+      <section class="aba" id="aba-listas" hidden>
+        <div class="filtros" id="filtroListas"></div>
+        <div id="gradeListas"></div>
+      </section>
       <section class="aba" id="aba-continuar" hidden></section>
       <section class="aba" id="aba-historico" hidden></section>
     </div>
@@ -46,9 +51,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="js/config.js"></script>
   <script src="js/data.js?v=5"></script>
-  <script src="js/app.js?v=18"></script>
+  <script src="js/app.js?v=19"></script>
   <script>
-    const { D, esc, capa, serie, capsOrdenados, lidos, conta, continuar, novosDesde, header, footer, store } = DT;
+    const { D, esc, capa, serie, capsOrdenados, lidos, conta, continuar, novosDesde, header, footer, store, LISTAS } = DT;
     const $ = (id) => document.getElementById(id);
     $("topo").innerHTML = header("biblioteca");
     $("rodape").innerHTML = footer();
@@ -79,6 +84,34 @@
             ${c ? `<a class="meta link-cont" href="${link(s, c.cap.numero)}">${esc(c.rotulo)} →</a>` : `<div class="meta">Em breve</div>`}
           </div>`;
         }).join("")}</div>` : `<p class="vazio">Você ainda não favoritou nada. Abra uma obra e clique em <b>♡ Favoritar</b> pra ela aparecer aqui, com aviso de capítulo novo.</p>`;
+      }
+
+      /* ---- listas: lendo, quero ler, completo, pausado, abandonei ---- */
+      let filtroLista = store.get("filtroLista", "lendo");
+      function renderListas() {
+        const itens = [...conta.listas].map(([sid, st]) => ({ s: serie(sid), st })).filter((x) => x.s);
+        const qtd = (k) => itens.filter((x) => x.st === k).length;
+        $("nListas").textContent = itens.length || "";
+        if (filtroLista !== "todas" && !qtd(filtroLista) && itens.length) filtroLista = "todas";
+        $("filtroListas").innerHTML = [["todas", "", "Todas"], ...LISTAS].map(([k, ic, nome]) => {
+          const n = k === "todas" ? itens.length : qtd(k);
+          return `<button class="chip ${k === filtroLista ? "on" : ""}" data-f="${k}">${ic} ${nome} <small>${n}</small></button>`;
+        }).join("");
+        $("filtroListas").onclick = (e) => {
+          const b = e.target.closest("[data-f]"); if (!b) return;
+          filtroLista = b.dataset.f; store.set("filtroLista", filtroLista); renderListas();
+        };
+        const lista = itens.filter((x) => filtroLista === "todas" || x.st === filtroLista);
+        const info = (st) => LISTAS.find((x) => x[0] === st);
+        $("gradeListas").innerHTML = lista.length ? `<div class="grade">${lista.map(({ s, st }) => {
+          const c = continuar(s), i = info(st);
+          return `<div class="obra">
+            <a href="obra/${encodeURIComponent(s.id)}.html" class="capa"><img src="${capa(s)}" alt="${esc(s.titulo)}" loading="lazy" />
+              ${filtroLista === "todas" ? `<span class="selo-lista">${i[1]} ${i[2]}</span>` : ""}</a>
+            <h3><a href="obra/${encodeURIComponent(s.id)}.html">${esc(s.titulo)}</a></h3>
+            ${c && st !== "completo" ? `<a class="meta link-cont" href="${link(s, c.cap.numero)}">${esc(c.rotulo)} →</a>` : `<div class="meta">${lidos.todos()[s.id]?.length || 0} de ${capsOrdenados(s).length} capítulos lidos</div>`}
+          </div>`;
+        }).join("")}</div>` : `<p class="vazio">${itens.length ? "Nenhuma obra nessa lista." : "Suas listas estão vazias. Abra uma obra e use o botão <b>＋ Minha lista</b> pra marcar como lendo, quero ler, completo, pausado ou abandonei. Quando você lê um capítulo, a obra entra em <b>📖 Lendo</b> sozinha."}</p>`;
       }
 
       /* ---- continuar lendo ---- */
@@ -140,7 +173,7 @@
         };
       }
 
-      function tudo() { renderFavoritos(); renderContinuar(); renderHistorico(); }
+      function tudo() { renderFavoritos(); renderListas(); renderContinuar(); renderHistorico(); }
       tudo();
       abrir(store.get("abaBib", "favoritos"));
     });
