@@ -1,6 +1,21 @@
 /* Funções compartilhadas entre as páginas */
 (function () {
-  const D = window.DISPERSION;
+  // Se o data.js não carregar (o robô do Google às vezes pula esse arquivo), o site
+  // continua funcionando com o básico do grupo; as obras vêm do Supabase de qualquer jeito.
+  const D = window.DISPERSION || (window.DISPERSION = {
+    grupo: {
+      nome: "Dispersion Translations",
+      slogan: "Traduções feitas por fãs, para fãs.",
+      descricao: "Somos um grupo de tradução de mangás sem fins lucrativos. Traduzimos obras que amamos e que ainda não têm versão em português. Se a obra for licenciada no Brasil, apoie o lançamento oficial!",
+      discord: "https://discord.gg/FxBMF3k",
+      apoie: {},
+      links: [
+        { nome: "Discord", url: "https://discord.gg/FxBMF3k" },
+        { nome: "Twitter / X", url: "https://x.com/DispersionTL" },
+      ],
+    },
+    series: [],
+  });
 
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
